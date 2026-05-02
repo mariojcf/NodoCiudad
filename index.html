@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reparto Inteligente Guate</title>
+    
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <style>
+        :root { --primary-color: #c0392b; --dark-bg: #2c3e50; }
+        body { background-color: #f8f9fa; overflow-x: hidden; }
+        
+        /* Contenedor del mapa adaptable */
+        #map { 
+            height: 50vh; 
+            width: 100%; 
+            border-bottom: 4px solid var(--primary-color);
+        }
+
+        @media (min-width: 992px) {
+            #map { height: 100vh; position: sticky; top: 0; }
+            .scroll-section { height: 100vh; overflow-y: auto; }
+        }
+
+        .card-formula {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.08);
+            border: none;
+        }
+
+        .formula-display {
+            font-family: 'Courier New', monospace;
+            background: #f1f3f5;
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            color: #333;
+            line-height: 1.8;
+            border-left: 5px solid var(--primary-color);
+        }
+
+        .cost-label {
+            background: white;
+            border: 2px solid var(--primary-color);
+            border-radius: 5px;
+            padding: 2px 5px;
+            font-weight: bold;
+            font-size: 11px;
+        }
+
+        .variable-text { color: var(--primary-color); font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container-fluid p-0">
+    <div class="row g-0">
+        <!-- Columna del Mapa -->
+        <div class="col-lg-7">
+            <div id="map"></div>
+        </div>
+
+        <!-- Columna de Información (Bootstrap Sidebar) -->
+        <div class="col-lg-5 scroll-section">
+            <div class="p-4">
+                <div class="d-flex align-items-center mb-4">
+                    <div class="bg-danger p-3 rounded-3 me-3 text-white">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" class="bi bi-truck" viewBox="0 0 16 16">
+                          <path d="M0 3.5A1.5 1.5 0 0 1 1.5 2h9A1.5 1.5 0 0 1 12 3.5V5h1.02a1.5 1.5 0 0 1 1.17.563l1.481 1.85a1.5 1.5 0 0 1 .329.938V10.5a1.5 1.5 0 0 1-1.5 1.5H14a2 2 0 1 1-4 0H5a2 2 0 1 1-3.998-.085A1.5 1.5 0 0 1 0 10.5v-7zm1.294 7.456A1.999 1.999 0 0 1 4.732 11h5.536a2.01 2.01 0 0 1 .732-.732V3.5a.5.5 0 0 0-.5-.5h-9a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .294.456zM12 7V3.5h.5l1.48 1.85a.5.5 0 0 1 .11.313V7H12zm-8 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm9 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 class="h4 mb-0 fw-bold">Guate-Express Pro</h2>
+                        <small class="text-muted">Optimizador de Rutas de Entrega</small>
+                    </div>
+                </div>
+
+                <div class="card card-formula mb-4">
+                    <div class="card-body">
+                        <h5 class="card-title fw-bold mb-3 text-uppercase" style="font-size: 0.8rem; letter-spacing: 1px; color: #777;">Modelo Matemático</h5>
+                        <p class="small text-muted mb-3">Minimizando el costo operativo $Z$ basado en los arcos de la Ciudad de Guatemala.</p>
+                        
+                        <div id="formula" class="formula-display">
+                            <!-- JS insertará la fórmula aquí -->
+                        </div>
+                    </div>
+                </div>
+
+                <div class="alert alert-info border-0 shadow-sm rounded-4">
+                    <h6 class="fw-bold">Tips de uso:</h6>
+                    <ul class="mb-0 small">
+                        <li><b>Desktop:</b> Pasa el cursor por las rutas.</li>
+                        <li><b>Móvil:</b> Toca los marcadores para ver el nombre de la zona.</li>
+                        <li>Los valores en <b>Q (Quetzales)</b> representan el peso del arco.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Scripts -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    // Configuración del Mapa
+    const map = L.map('map', { zoomControl: false }).setView([14.615, -90.525], 13);
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+    const nodos = [
+        { id: 1, nombre: "Z1: Centro Histórico", coords: [14.639, -90.513] },
+        { id: 2, nombre: "Z4: Centro Cívico", coords: [14.621, -90.516] },
+        { id: 3, nombre: "Z10: Zona Viva", coords: [14.598, -90.506] },
+        { id: 4, nombre: "Z9: Av. Reforma", coords: [14.611, -90.522] },
+        { id: 5, nombre: "Z14: La Cañada", coords: [14.585, -90.515] },
+        { id: 6, nombre: "Z13: Aeropuerto", coords: [14.587, -90.529] },
+        { id: 7, nombre: "Z12: El Trébol/USAC", coords: [14.589, -90.551] },
+        { id: 8, nombre: "Z11: Roosevelt/Majadas", coords: [14.618, -90.555] },
+        { id: 9, nombre: "Z7: San Juan", coords: [14.635, -90.548] },
+        { id: 10, nombre: "Z2: El Zapote", coords: [14.655, -90.509] }
+    ];
+
+    const rutas = [
+        { de: 1, a: 2, costo: 5 }, { de: 1, a: 10, costo: 3 },
+        { de: 2, a: 3, costo: 8 }, { de: 2, a: 4, costo: 4 },
+        { de: 3, a: 5, costo: 6 }, { de: 4, a: 6, costo: 7 },
+        { de: 5, a: 6, costo: 4 }, { de: 6, a: 7, costo: 10 },
+        { de: 7, a: 8, costo: 5 }, { de: 8, a: 9, costo: 4 },
+        { de: 9, a: 1, costo: 12 }, { de: 4, a: 8, costo: 9 }
+    ];
+
+    let formulaHTML = "<strong>Min Z =</strong><br>";
+
+    // Crear Marcadores
+    nodos.forEach(n => {
+        L.circleMarker(n.coords, {
+            radius: 8,
+            fillColor: "#c0392b",
+            color: "#fff",
+            weight: 2,
+            opacity: 1,
+            fillOpacity: 0.9
+        }).addTo(map).bindPopup(`<b>${n.nombre}</b>`);
+    });
+
+    // Dibujar Rutas
+    rutas.forEach((r, idx) => {
+        const o = nodos.find(n => n.id === r.de).coords;
+        const d = nodos.find(n => n.id === r.a).coords;
+        
+        L.polyline([o, d], { color: '#34495e', weight: 3, opacity: 0.5 }).addTo(map);
+
+        const mid = [ (o[0]+d[0])/2, (o[1]+d[1])/2 ];
+        L.marker(mid, {
+            icon: L.divIcon({
+                className: 'cost-label',
+                html: `Q${r.costo}`
+            })
+        }).addTo(map);
+
+        formulaHTML += `<span>${r.costo}</span><span class="variable-text">X<sub>${r.de},${r.a}</sub></span>`;
+        if (idx < rutas.length - 1) formulaHTML += " + ";
+    });
+
+    document.getElementById('formula').innerHTML = formulaHTML;
+</script>
+
+</body>
+</html>
